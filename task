@@ -1,36 +1,26 @@
 #!/bin/bash
 
-# Fallback script to mimic Taskfile commands using docker-compose
 COMMAND=$1
 
 case "$COMMAND" in
-  up)
-    docker-compose up -d --build
-    echo "Aplicación lista en http://localhost:8000"
-    ;;
-  down)
-    docker-compose down
-    ;;
-  restart)
-    docker-compose restart
-    ;;
-  logs)
-    docker-compose logs -f
+  serve|up)
+    php artisan serve
     ;;
   test)
-    docker-compose exec app php artisan test
+    php artisan test
     ;;
   migrate)
-    docker-compose exec app php artisan migrate
+    php artisan migrate
+    ;;
+  schedule)
+    php artisan schedule:work
     ;;
   clean-db)
-    docker-compose exec app php artisan email:clean-verifications
-    ;;
-  shell)
-    docker-compose exec app bash
+    php artisan email:clean-verifications
     ;;
   *)
-    echo "Uso: ./task {up|down|restart|logs|test|migrate|clean-db|shell}"
+    echo "Uso: ./task {serve|test|migrate|schedule|clean-db}"
     exit 1
     ;;
 esac
+

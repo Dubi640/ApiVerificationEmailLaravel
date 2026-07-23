@@ -1,44 +1,59 @@
 # Laravel Email Verification API
 
-API REST para la verificación de correos electrónicos mediante un código de un solo uso de 6 dígitos. Este proyecto está encapsulado en contenedores de Docker (usando Alpine Linux y SQLite como base de datos local) e incluye un programador de tareas (cronjob) automático para el mantenimiento y limpieza de códigos obsoletos.
+API REST para la verificación de correos electrónicos mediante un código de un solo uso de 6 dígitos. Este proyecto se ejecuta de forma nativa en PHP (usando SQLite como base de datos local) e incluye un programador de tareas (cronjob) automático para el mantenimiento y limpieza de códigos obsoletos.
 
 ---
 
 ## Requisitos Previos
 
 Asegúrate de tener instalados los siguientes componentes en tu sistema:
-- [Docker](https://www.docker.com/) (motor de contenedores)
-- [Docker Compose](https://docs.docker.com/compose/) (orquestador de contenedores)
+- [PHP](https://www.php.net/) 8.2 o superior (con extensiones `pdo_sqlite`, `bcmath`, `curl`, `mbstring`, `xml`)
+- [Composer](https://getcomposer.org/) (gestor de dependencias de PHP)
 
 ---
 
 ## Instalación y Arranque Rápido
 
-### Opción A: Usando el script local `./task` (Recomendado)
-
-Hemos incluido un script local ejecutable en el proyecto llamado `task` que simplifica todos los comandos comunes de Docker. Puedes arrancar todo el entorno con el siguiente comando:
-
+### 1. Instalar dependencias
 ```bash
-# Iniciar la aplicación y el planificador
-./task up
+composer install
 ```
 
-Este comando realizará las siguientes tareas automáticamente:
-1. Copiará el archivo `.env.example` a `.env` (si no existe) y generará la clave de cifrado de la aplicación.
-2. Creará la base de datos local SQLite (`database/database.sqlite`).
-3. Construirá las imágenes y levantará los contenedores de Docker en segundo plano.
-4. Ejecutará las migraciones de la base de datos.
+### 2. Configurar Entorno y Clave de Aplicación
+```bash
+# Copiar .env.example si no existe tu archivo .env
+cp .env.example .env
+
+# Generar la clave de la aplicación
+php artisan key:generate
+```
+
+### 3. Base de Datos y Migraciones
+Asegúrate de que la base de datos SQLite exista e inicia las migraciones:
+```bash
+# En Windows (PowerShell) o Bash, si el archivo database.sqlite no existe:
+# New-Item -ItemType File -Path database/database.sqlite  (PowerShell)
+# touch database/database.sqlite (Bash)
+
+php artisan migrate
+```
+
+### 4. Iniciar el Servidor Local
+```bash
+php artisan serve
+```
 
 Una vez que termine, la API estará activa y escuchando en **`http://localhost:8000`**.
 
-### Opción B: Usando comandos tradicionales de Docker Compose
+---
 
-Si prefieres no usar el script local, puedes levantar el entorno manualmente ejecutando:
+## Script Local Auxiliar (`task` / `task.ps1`)
 
-```bash
-# Construir y levantar los contenedores
-docker-compose up -d --build
-```
+Hemos incluido scripts auxiliares para ejecutar comandos de Artisan de forma abreviada:
+
+- **En Bash (Linux/Mac/Git Bash):** `./task {serve|test|migrate|schedule|clean-db}`
+- **En Windows PowerShell:** `.\task.ps1 {serve|test|migrate|schedule|clean-db}`
+- **Con Taskrunner (opcional):** `task {serve|test|migrate|schedule|clean-db}`
 
 ---
 
@@ -54,7 +69,7 @@ Si deseas configurar el envío de correos electrónicos reales mediante **Gmail*
 2. **Generar una Contraseña de Aplicación:**
    - En el buscador de tu Cuenta de Google escribe "Contraseñas de aplicación" (App Passwords) o accede mediante [este enlace](https://myaccount.google.com/apppasswords).
    - Crea una nueva contraseña de aplicación dándole un nombre descriptivo (por ejemplo: `Laravel Verification API`).
-   - Copia el código de 16 caracteres generado por Google (este código actúa como una contraseña exclusiva y segura para tu contenedor).
+   - Copia el código de 16 caracteres generado por Google.
 
 3. **Configurar el archivo `.env`:**
    Abre el archivo `.env` en la raíz del proyecto y edita las siguientes líneas:
@@ -70,15 +85,9 @@ Si deseas configurar el envío de correos electrónicos reales mediante **Gmail*
    MAIL_FROM_NAME="Laravel API Verification"
    ```
 
-4. **Recargar configuración:**
-   Si la aplicación ya se está ejecutando, reinicia los servicios para que Laravel cargue los nuevos valores del `.env`:
-   ```bash
-   ./task restart
-   ```
-
 ---
 
-##  Endpoints de la API
+## Endpoints de la API
 
 La aplicación expone dos endpoints bajo el prefijo `/api/verification`:
 
@@ -130,22 +139,22 @@ Valida si el código introducido coincide con el correo, no ha sido verificado a
 
 ---
 
-##  Programador de Tareas (Cronjob)
+## Programador de Tareas (Cronjob)
 
-De acuerdo con los requisitos, se implementó un programador que ejecuta la limpieza de la tabla de verificación cada 30 minutos:
+Se implementó un programador que ejecuta la limpieza de la tabla de verificación cada 30 minutos:
 - Elimina los registros que **ya han sido validados** (`is_verified = true`).
 - Elimina los registros creados **hace 30 minutos o más**, aun cuando no hayan sido validados (códigos expirados).
 
-Este proceso se gestiona automáticamente en el contenedor `verification_laravel_scheduler` ejecutando el comando integrado de Laravel `php artisan schedule:work`.
-
-Si deseas ejecutar esta limpieza de forma manual e inmediata, puedes utilizar:
+Para iniciar el programador en desarrollo ejecútalo en un proceso secundario:
 
 ```bash
-# Con el script local
-./task clean-db
+php artisan schedule:work
+```
 
-# Con Docker Compose
-docker-compose exec app php artisan email:clean-verifications
+Si deseas ejecutar esta limpieza de forma manual e inmediata:
+
+```bash
+php artisan email:clean-verifications
 ```
 
 ---
@@ -157,21 +166,18 @@ El proyecto incluye un set completo de pruebas que validan el comportamiento de 
 Para ejecutar las pruebas:
 
 ```bash
-# Con el script local
-./task test
-
-# Con Docker Compose
-docker-compose exec app php artisan test
+php artisan test
 ```
 
 ---
 
-##  Comandos Adicionales Útiles
+## Comandos Principales de Artisan
 
-| Tarea / Acción | Comando con `./task` | Comando con `docker-compose` |
+| Tarea / Acción | Comando Artisan | Con `task` / `task.ps1` |
 | :--- | :--- | :--- |
-| Detener contenedores | `./task down` | `docker-compose down` |
-| Ver logs del sistema | `./task logs` | `docker-compose logs -f` |
-| Entrar al contenedor | `./task shell` | `docker-compose exec app bash` |
-| Forzar migraciones | `./task migrate` | `docker-compose exec app php artisan migrate` |
-| Reiniciar servicios | `./task restart` | `docker-compose restart` |
+| Iniciar Servidor | `php artisan serve` | `php artisan serve` o `.\task.ps1 serve` |
+| Ejecutar Tests | `php artisan test` | `.\task.ps1 test` |
+| Migrar Base de Datos | `php artisan migrate` | `.\task.ps1 migrate` |
+| Iniciar Scheduler | `php artisan schedule:work` | `.\task.ps1 schedule` |
+| Limpieza Manual | `php artisan email:clean-verifications` | `.\task.ps1 clean-db` |
+

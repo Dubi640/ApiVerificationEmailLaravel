@@ -1,43 +1,28 @@
 version: '3'
 
 tasks:
-  up:
-    desc: Construye e inicia los contenedores de Docker en segundo plano
+  serve:
+    desc: Inicia el servidor de desarrollo local de Laravel
     cmds:
-      - docker-compose up -d --build
-      - echo "Aplicación lista en http://localhost:8000"
-
-  down:
-    desc: Detiene y elimina los contenedores de Docker
-    cmds:
-      - docker-compose down
-
-  restart:
-    desc: Reinicia los contenedores de Docker
-    cmds:
-      - docker-compose restart
-
-  logs:
-    desc: Muestra los logs en tiempo real de los contenedores
-    cmds:
-      - docker-compose logs -f
+      - php artisan serve
 
   test:
-    desc: Ejecuta los tests automatizados (PHPUnit) dentro del contenedor de la aplicación
+    desc: Ejecuta los tests automatizados (PHPUnit)
     cmds:
-      - docker-compose exec app php artisan test
+      - php artisan test
 
   migrate:
-    desc: Ejecuta las migraciones de la base de datos dentro del contenedor
+    desc: Ejecuta las migraciones de la base de datos
     cmds:
-      - docker-compose exec app php artisan migrate
+      - php artisan migrate
+
+  schedule:
+    desc: Inicia el programador de tareas de Laravel (cronjob)
+    cmds:
+      - php artisan schedule:work
 
   clean-db:
     desc: Ejecuta manualmente el comando de limpieza de códigos de verificación
     cmds:
-      - docker-compose exec app php artisan email:clean-verifications
+      - php artisan email:clean-verifications
 
-  shell:
-    desc: Abre una terminal interactiva (bash) en el contenedor de la aplicación
-    cmds:
-      - docker-compose exec app bash
